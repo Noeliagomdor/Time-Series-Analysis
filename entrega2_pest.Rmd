@@ -1,0 +1,1043 @@
+---
+title: "Entrega2_pest"
+author: "Noelia Gómez"
+date: "2026-01-02"
+output: html_document
+---
+
+# Práctica 4
+
+## Ejercicio 6
+
+En este ejercicio se analizarán los precios de las acciones de dos compañías que operan
+en sectores altamente dependientes:
+
+-International Consolidated Airlines Group S.A. (IAG.MC), que agrupa compañías aéreas como
+British Airways, Iberia y Air Europa.
+-Meliá Hotels International S.A. (MEL.MC), cadena hotelera española con más de 400 hoteles en
+40 países.
+
+Se utilizarán los precios de cierre ajustados semanales, obtenidos desde la web pública de Yahoo Finance
+para el periodo comprendido entre el 1 de enero de 2019 y el 15 de diciembre de 2024 (aproximadamente
+314 observaciones semanales para cada compañía).
+
+Primero importaremos los datos desde la web pública yahoo finance de ambas empresas
+
+```{r}
+library(quantmod)
+
+#descargamos los datos desde yahoo finance para IAG.MC
+
+getSymbols("IAG.MC", from='2019-01-01', to='2024-12-15', src='yahoo')
+
+#descargamos los datos desde yahoo finance para MEL.MC
+
+getSymbols("MEL.MC", from='2019-01-01', to='2024-12-15', src='yahoo')
+
+```
+Empezaremos el estudio para la empresa IAG.MC y luego haremos el mismo estudio para la empresa MEL.MC
+
+Primero empezaremos presentando los datos diarios en una tabla
+
+```{r}
+precios_diarios_IAG<-as.data.frame((get("IAG.MC")))
+```
+
+Podemos hacer un resumen de los datos con el siguiente comando, donde nos dará para los valores de apertura, de cierre, el más alto,... el mínimo y máximo, el primer y tercer cuantil, la media y la mediana
+
+```{r}
+summary(IAG.MC)
+```
+También podemos graficar la serie de datos IAG usando chartSeries, donde tendremos un gráfico más completo de los datos
+
+```{r}
+chartSeries(IAG.MC,theme='white')
+```
+
+A continuación trabajaremos con los precios diarios de cierres ajustados, para ello primero extraeremos esos datos de la siguiente manera
+
+```{r}
+precios_ajus_IAG<-IAG.MC$IAG.MC.Adjusted
+```
+
+Esta serie también podemos graficarla usando el mismo comando anterior
+
+```{r}
+chartSeries(precios_ajus_IAG,name='Datos diarios ajustados IAG',theme='white')
+```
+
+También podemos crear la serie temporal de los datos diarios ajustados y graficarlos usando plot
+
+```{r}
+precios_diario_IAG.ts <- ts(IAG.MC$IAG.MC.Adjusted,frequency=356,start=c(2019,1)) 
+```
+
+```{r}
+plot(precios_diario_IAG.ts,main="Evolución diario: IAG (2019-2024)",col="blue",ylab="Precio Ajustado")
+```
+
+
+A partir de ahora trabajaremos con los datos semanales ajustados para ello crearemos la serie temporal de datos semanales
+
+Primero de todo conseguimos los datos semanales usando el comando to.weekly
+
+```{r}
+precios_IAG<-as.data.frame(to.weekly(get("IAG.MC"))) 
+```
+
+Luego de tener los datos semanales conseguimos los datos semanales ajustados
+
+```{r}
+precios_ajustados_IAG<- precios_IAG$`get("IAG.MC").Adjusted`
+```
+
+Una vez tengamos los datos semanales le daremos estructura de serie temporal
+
+```{r}
+precios_sem_IAG.ts <- ts(precios_ajustados_IAG,frequency=52,start=c(2019,1)) 
+```
+
+Un vez obtenidas las series temporales podemos plotearlas usando 
+
+```{r}
+plot(precios_sem_IAG.ts,main="Evolución Semanal: IAG (2019-2024)",col="blue",ylab="Precio Ajustado")
+```
+
+A continuaciones haremos un resumen estadístico de la serie donde tendrémos datos como el mínimo, máximo mediana, media y los cuantiles primero y tercero
+
+```{r}
+summary(precios_sem_IAG.ts)
+```
+
+Otro estudio que podemos hacer sobre las series temporales es si siguen una distribución normal, para ello haremos el histograma de la serie junto con la curva de la normal, el qq-plot de los datos y de la normal y por último el test de Shapiro-Wilk
+
+```{r}
+#los datos ordenados de nuestra serie
+datos_ordenados <- sort(precios_sem_IAG.ts)
+
+# calcular los cuantiles teóricos de una distribución normal
+cuantiles_teoricos <- qnorm(ppoints(length(datos_ordenados)))
+
+#  Crear el QQ plot  con la función plot de una distribucion normal estandar
+plot(cuantiles_teoricos, datos_ordenados, 
+     main = "QQ Plot Normal",
+     xlab = "Cuantiles Teóricos (Normal)", 
+     ylab = "Cuantiles de los Datos",
+     pch = 20, col = "blue")
+
+# Paso 4: Añadir una línea de referencia pasando por el primer y tercer cuartil
+cuartil1_datos <- quantile(datos_ordenados, 0.25)
+cuartil1_teorico <-qnorm(0.25)
+
+
+cuartil3_datos <- quantile(datos_ordenados, 0.75)
+cuartil3_teorico <- qnorm(0.75)
+
+# Calcular la pendiente e intersección para que pase por los cuartiles
+pendiente <- (cuartil3_datos - cuartil1_datos) / (cuartil3_teorico - cuartil1_teorico)
+interseccion <- cuartil1_datos - pendiente * cuartil1_teorico
+
+# Añadir la línea al gráfico
+abline(interseccion, pendiente, col = "red", lwd = 2)
+```
+
+Observando el qq-plot podemos llegar a deducir que los datos no siguen una distribución normal, luego seguirmos haciendo otros estudios que indicamos anteriormente
+
+
+```{r}
+hist(precios_sem_IAG.ts,col = "red", breaks = 30, freq = FALSE,
+     main = "Histograma con Curva Normal",border = "white")
+curve(dnorm(x, mean = mean(precios_sem_IAG.ts), sd = sd(precios_sem_IAG.ts)), col = "blue", lwd = 2, add = TRUE)
+
+```
+
+Observando el histograma y la curva de la normal deducimos que no siguen una distribución normal
+
+Por último realizamos un test que contraste la normalidad de los datos
+
+```{r}
+shapiro.test(precios_sem_IAG.ts)
+```
+El test nos rechaza la hipótesis nula ya que el p-valor<0.05 (si no especificamos el nivel de significación será por defecto 0.05). Por lo tanto los datos no siguen una distribución normal
+
+
+Ahora tomaremos los datos de MEL.MC
+
+Primero presentamos los datos diarios en una tabla como:
+
+```{r}
+precios_diarios_MEL<-as.data.frame((get("MEL.MC")))
+```
+
+De la misma forma que para los datos IAG podemos hacer un resumen de los datos
+
+```{r}
+summary(MEL.MC)
+```
+
+Y acontinuación lo graficaremos usando chartSeries
+
+```{r}
+chartSeries(MEL.MC,theme='white')
+```
+
+Tomaremos los datos ajustados y los graficaremos usando chartSeries
+
+```{r}
+precios_ajus_MEL<-MEL.MC$MEL.MC.Adjusted
+```
+
+```{r}
+chartSeries(precios_ajus_MEL,name='Datos diarios ajustados MEL',theme='white')
+```
+
+También podemos darle estructura de serie temporal a los datos diarios
+
+```{r}
+precios_diario_MEL.ts <- ts(MEL.MC$MEL.MC.Adjusted,frequency=356,start=c(2019,1)) 
+```
+
+```{r}
+plot(precios_diario_MEL.ts,main="Evolución diario: MEL (2019-2024)",col="blue",ylab="Precio Ajustado")
+```
+
+
+A partir de ahora tomaremos los datos semanales ajustados
+
+Primero de todo conseguimos los datos semanales usando el comando to.weekly
+
+```{r}
+precios_MEL<-as.data.frame(to.weekly(get("MEL.MC")))
+```
+
+Luego de tener los datos semanales conseguimos los datos semanales ajustados
+
+```{r}
+precio_semanales_MEL<- precios_MEL$`get("MEL.MC").Adjusted`
+```
+
+Una vez tengamos los datos semanales le daremos estructura de serie temporal
+
+```{r}
+precios_sem_MEL.ts <- ts(precio_semanales_MEL,frequency=52,start=c(2019,1))
+```
+
+Ahora pintaremos esa serie temporal 
+
+```{r}
+plot(precios_sem_MEL.ts,main="Evolución Semanal: MEL(2019-2024)",col="red", ylab="Precio Ajustado")
+```
+A continuaciones haremos un resumen estadístico de la serie donde tendremos datos como el mínimo, máximo mediana, media y los cuantiles primero y tercero
+
+```{r}
+summary(precios_sem_MEL.ts)
+```
+Otro estudio que podemos hacer sobre las series temporales es si siguen una distribución normal, para ello haremos el histograma de la serie junto con la curva de la normal, el qq-plot de los datos y de la normal y por último el test de Shapiro-Wilk
+
+
+```{r}
+#los datos ordenados de nuestra serie
+datos_ordenados <- sort(precios_sem_MEL.ts)
+
+# calcular los cuantiles teóricos de una distribución normal
+cuantiles_teoricos <- qnorm(ppoints(length(datos_ordenados)))
+
+#  Crear el QQ plot  con la función plot de una distribucion normal estandar
+plot(cuantiles_teoricos, datos_ordenados, 
+     main = "QQ Plot Normal",
+     xlab = "Cuantiles Teóricos (Normal)", 
+     ylab = "Cuantiles de los Datos",
+     pch = 20, col = "blue")
+
+# Paso 4: Añadir una línea de referencia pasando por el primer y tercer cuartil
+cuartil1_datos <- quantile(datos_ordenados, 0.25)
+cuartil1_teorico <-qnorm(0.25)
+
+
+cuartil3_datos <- quantile(datos_ordenados, 0.75)
+cuartil3_teorico <- qnorm(0.75)
+
+# Calcular la pendiente e intersección para que pase por los cuartiles
+pendiente <- (cuartil3_datos - cuartil1_datos) / (cuartil3_teorico - cuartil1_teorico)
+interseccion <- cuartil1_datos - pendiente * cuartil1_teorico
+
+# Añadir la línea al gráfico
+abline(interseccion, pendiente, col = "red", lwd = 2)
+```
+
+Observando el qq-plot podemos ver que hay una parte donde la recta ajusta mejor a los puntos pero no para todos,ya que en los extremos la desviación es notable. Luego seguiremos haciendo otros estudios que indicamos anteriormente
+
+
+```{r}
+hist(precios_sem_MEL.ts,col = "red", breaks = 30, freq = FALSE,
+     main = "Histograma con Curva Normal",border = "white")
+curve(dnorm(x, mean = mean(precios_sem_MEL.ts), sd = sd(precios_sem_MEL.ts)), col = "blue", lwd = 2, add = TRUE)
+
+```
+
+Observando el histograma y la curva de la normal deducimos que no siguen una distribución normal
+
+Por último realizamos un test que contraste la normalidad de los datos
+
+```{r}
+shapiro.test(precios_sem_MEL.ts)
+```
+El test nos rechaza la hipótesis nula ya que el p-valor<0.05 (si no especificamos el nivel de significación será por defecto 0.05), luego los datos de la empresa MEL tampoco siguen una distribución normal
+
+
+# Práctica 5
+
+## Ejercicio 8
+
+Consideramos los precios de las acciones de dos compañías que operan en sectores
+altamente dependientes:
+
+-International Consolidated Airlines Group S.A. (IAG.MC), que agrupa compañías aéreas como
+British Airways, Iberia y Air Europa.
+
+-Meliá Hotels International S.A. (MEL.MC), cadena hotelera española con más de 400 hoteles en
+40 países.
+
+Se utilizarán los precios de cierre ajustados semanales, obtenidos desde la web pública de Yahoo Finance
+para el periodo comprendido entre el 1 de enero de 2019 y el 15 de diciembre de 2024.
+
+Primero descargamos los datos de ambas empresas
+
+```{r}
+library(quantmod)
+library(TSA)
+
+#descargar datos desde yahoo finance para IAG.MC
+getSymbols("IAG.MC", from='2019-01-01', to='2024-12-15', src='yahoo')
+
+#descargar datos desde yahoo finance para MEL.MC
+getSymbols("MEL.MC", from='2019-01-01', to='2024-12-15', src='yahoo')
+```
+
+Como en el ejercicio anterior haremos primero el estudio de los datos de la empresa IAG y luego la de la empresa MEL
+
+En este caso trabajaremos primero sobre los log-retorns negativos de los datos semanales ajustados, luego primero obtenemos los datos semanales y luego le haremos menos la diferencia de los logaritmos
+
+```{r}
+precios_IAG<-as.data.frame(to.weekly(get("IAG.MC")))
+
+#obtenemos los datos semanales ajustados
+precios_ajustados_IAG<- precios_IAG$`get("IAG.MC").Adjusted`
+
+#calculamos los log-retorns
+logprecios_IAG<--diff(log(precios_ajustados_IAG))
+
+```
+
+Esta serie la podemos pintar usando plot y además la podemos comparar con la serie de datos semanales ajustados (sin aplicarle los log-retorns)
+
+```{r}
+plot(logprecios_IAG, type='l',
+     main="log retorns semanales: IAG ", 
+     col="blue", 
+     ylab="Precio Ajustado")
+```
+
+Si la comparamos con la serie de datos semanales ajustados
+
+```{r}
+par(mfrow=c(1,2))
+plot(logprecios_IAG, type='l',
+     main="log retorns semanales: IAG ", 
+     col="blue", 
+     ylab="Precio Ajustado")
+plot(precios_ajustados_IAG, type='l',
+     main="datos semanales: IAG ", 
+     col="blue", 
+     ylab="Precio Ajustado")
+par(mfrow=c(1,1))
+
+```
+A partir de ahora trabajaremos con los log-retornos 
+
+Ahora estudiaremos la dependencia lineal para poder ajustar los datos a un modelo de tipo arma, para ello estudiaremos las funciones ACF y PACF
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(logprecios_IAG)
+pacf(logprecios_IAG)
+
+par(mfrow=c(1,1))
+```
+Podemos ver que a excepción del primer lag el resto se encuentra dentro del intervalo de confianza. En este caso usando el paquete TSA tendremos que el lag 1 corresponde al retardo 1 luego por la función ACF podemos deducir que sigue un $MA(1)$ y según la función PACF deducimos que se puede ajustar a un modelo $AR(1)$
+
+Para ver si a partir del retardo 1 son incorreladas hagamos el test de Ljung-Box, donde la hipótesis nula es la suiguiente:
+
+$$H_0: \rho_1=\rho_2=...=\rho_k=0$$
+
+Como queremos ver si son incorreladas a partir del retardo 1 cogemos las correlaciones hasta el retardo 15
+
+```{r}
+Box.test(logprecios_IAG,lag = 15, type = "Ljung-Box")
+```
+Como el p-valor > 0.05 tendremos que no hay hipótesis suficientes para rechazar la hipótesis nula , luego asumimos que son incorreladas
+
+Hemos deducido a través de las del test Ljung-Box y las funciones ACF y PACF que el modelo puede tratarse de un $ARMA(1,1)$, para verificar esto implementaré una función que basada en el AIC, nos dará el modelo que mejor lo ajuste
+
+```{r}
+ajuste_arma <- function(P,Q,dat) {
+  p_a<-0
+  q_a<-0
+  aic_a<-arima(dat,order=c(0,0,0))$aic
+  for (p in 0:P){
+    for (q in 0:Q){
+      aic<-arima(dat,order=c(p,0,q))$aic
+      cat("Para p",p,"para q",q,"tenemos que el aic es",aic)
+      cat("\n")
+      if(aic<aic_a){
+        aic_a<-aic
+        p_a<-p
+        q_a<-q
+      }
+    }
+  }
+  cat("luego segun el aic tenemos que p",p_a,"y que q",q_a,"y el criterio de aic es",aic_a)
+}
+
+```
+
+Lo haremos hasta un $ARMA(4,4)$
+
+```{r}
+ajuste_arma(4,4,logprecios_IAG)
+```
+
+Luego según la función el mejor modelo sería un $ARMA(1,0)$, es decir, un $AR(1)$
+
+Ahora veremos si la media de los datos es cero.
+
+```{r}
+t.test(logprecios_IAG)
+```
+Luego el test nos da que el p-valor>0.05 luego asumimos que la media es cero, por lo tanto podemos ajustar el modelo de la siguiente manera sabiendo que se ajustan a un $AR(1)$
+
+```{r}
+modelo1<-arima(logprecios_IAG,order=c(1,0,0),include.mean = FALSE) 
+modelo1 
+```
+
+
+Esto nos dará un resumen del modelo $AR(1)$
+
+Para comprobar que hemos ajustado correctamente el modelo haremos el estudio de los residuos. Si lo hemos ajustado correctamente los residuos deben seguir un ruido blanco en sentido débil o estricto.
+Luego veamos si los residuos son incorrelados y si su media es cero
+
+Para ver si los residuos son incorrelados veamos las funciones ACF y PACF de los residuos
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(modelo1$residuals)
+pacf(modelo1$residuals)
+
+par(mfrow=c(1,1))
+
+```
+
+Podemos ver que los retardos estan dentro del intervalo de confianza por lo que podemos deducir que son incorrelados, para verlo mejor hagamos el test de Ljung-Box
+
+```{r}
+Box.test(modelo1$residuals,type = "Ljung-Box")
+```
+Como p-valor>0.05 no tenemos evidencia para rechazar la hipotesis nula luego los residuos son incorrelados 
+
+Ahora veamos si la media de los residuos es cero
+
+```{r}
+t.test(modelo1$residuals)
+```
+Este test nos da un p-valor>0.05 luego no tenemos evidencia para rechazar la hipótesis nula. Luego como resultado tenemos que sigue un ruido blanco en sentido débil
+
+El parametro del modelo es
+
+```{r}
+coef(modelo1)
+```
+
+
+Por lo tanto la ecuación del modelo es la siguiente:
+
+$$Y_t=0.1722Y_{t-1}+e_t$$
+
+
+
+
+Ahora lo haremos para los datos de la empresa MEL.
+
+De la misma manera que hicimos con los datos de IAG primero importamos los datos y cogemos los semanales, de ahí sacamos los log-retorns
+
+```{r}
+precios_MEL<-as.data.frame(to.weekly(get("MEL.MC")))
+
+#sacamos los datos semanales
+precios_ajustados_MEL<- precios_MEL$`get("MEL.MC").Adjusted`
+
+#calculamos los log-retorns
+logprecios_MEL<--diff(log(precios_ajustados_MEL))
+
+```
+
+Lo graficamos de la misma manera, usando plot
+
+```{r}
+plot(logprecios_MEL, type='l',
+     main="log retorns semanales: MEL ", 
+     col="blue", 
+     ylab="Precio Ajustado")
+```
+
+Comparandola con la serie de datos ajustados tenemos:
+
+```{r}
+par(mfrow=c(1,2))
+
+plot(logprecios_MEL, type='l',
+     main="log retorns semanales: MEL ", 
+     col="blue", 
+     ylab="Precio Ajustado")
+
+
+plot(precios_ajustados_MEL,type='l', 
+     main="datos semanales: MEL", 
+     col="blue", 
+     ylab="Precio Ajustado")
+par(mfrow=c(1,1))
+
+```
+A partir de ahora trabajaremos con los log-retornos 
+
+Ahora estudiaremos la dependencia lineal para poder ajustar los datos a un modelo de tipo arma, para ello estudiaremos las funciones ACF y PACF
+
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(logprecios_MEL)
+pacf(logprecios_MEL)
+
+par(mfrow=c(1,1))
+
+```
+
+Podemos ver que hay algunos lags que se salen del intervalo de confianza pero el resto se encuentran dentro del intervalo de confianza. En este caso usando el paquete TSA tendremos que el lag 1 corresponde al retardo 1 luego por la función ACF podemos deducir que sigue un $MA(4)$ y según la función PACF deducimos que se puede ajustar a un modelo $AR(4)$
+
+Luego para ver si son incorreladas haremos el test de Ljung-Box, donde la hipótesis nula es la siguiente:
+
+$$H_0: \rho_1=\rho_2=...=\rho_k=0$$
+
+Como queremos ver si son incorreladas a partir del retardo 4 cogemos las correlaciones hasta el retardo 15
+
+```{r}
+Box.test(logprecios_MEL,lag = 15, type = "Ljung-Box")
+```
+Como el p-valor > 0.05 tendremos que no hay hipótesis suficientes para rechazar la hipótesis nula , luego asumimos que son incorreladas
+
+Hemos deducido a través de las del test Ljung-Box y las funciones ACF y PACF que el modelo puede tratarse de un $ARMA(4,4)$, para verificar esto usaremos la función que definimos anteriormente
+
+
+Lo haremos hasta un $ARMA(5,5)$
+
+```{r}
+ajuste_arma(5,5,logprecios_MEL)
+```
+Luego segun la función el que mejor lo ajusta es un $ARMA(4,4)$ 
+
+Ahora veamos si la media de la serie es cero
+
+```{r}
+t.test(logprecios_MEL)
+```
+Luego podemos asumir que la media es cero, al ser p-valor>0.05, por lo tanto el modelo quedaría como
+
+```{r}
+modelo2<-arima(logprecios_MEL,order=c(4,0,4),include.mean = FALSE) 
+modelo2
+```
+
+Esto nos dará un resumen del modelo $ARMA(4,4)$
+
+Para comprobar que hemos ajustado correctamente el modelo haremos el estudio de los residuos. Si lo hemos ajustado correctamente los residuos deben seguir un ruido blanco en sentido débil o estricto.
+Luego veamos si los residuos son incorrelados y si su media es cero
+
+Para ver si los residuos son incorrelados veamos las funciones ACF y PACF de los residuos
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(modelo2$residuals)
+pacf(modelo2$residuals)
+
+par(mfrow=c(1,1))
+
+```
+Podemos ver que los retardos estan dentro del intervalo de confianza por lo que podemos deducir que son incorrelados, para verlo mejor hagamos el test de Ljung-Box
+
+```{r}
+Box.test(modelo2$residuals,type = "Ljung-Box")
+```
+Como p-valor>0.05 no tenemos evidencia para rechazar la hipotesis nula luego los residuos son incorrelados 
+
+Ahora veamos si la media de los residuos es cero
+
+```{r}
+t.test(modelo2$residuals)
+```
+
+El test nos da un p-valor>0.05 luego no tenemos evidencia para rechazar la hipótesis nula, por lo tanto podemos asumir que la media es cero.
+Esto implica que los residuos siguen un ruido blanco en sentido débil, por lo que podemos asumir que hemos ajustado correctamente el modelo
+
+
+El modelo quedaría como 
+$$Y_t=\phi_1 Y_{t-1}+\phi_2 Y_{t-2}+\phi_3 Y_{t-3}+\phi_4 Y_{t-4}+e_t-\theta_1 e_{t-1}-\theta_2 e_{t-2}-\theta_3 e_{t-3}-\theta_4 e_{t-4}$$
+donde los parámetros del modelo vienen dados por
+
+```{r}
+coef(modelo2)
+```
+
+
+# Práctica 6
+
+## Ejercicio 5
+
+Consideramos los precios de las acciones de dos compañías que operan en sectores
+altamente dependientes:
+-International Consolidated Airlines Group S.A. (IAG.MC), que agrupa compañías aéreas como
+British Airways, Iberia y Air Europa.
+-Meliá Hotels International S.A. (MEL.MC), cadena hotelera española con más de 400 hoteles en
+40 países.
+
+Se utilizarán los precios de cierre ajustados semanales, obtenidos desde la web pública de Yahoo Finance
+para el periodo comprendido entre el 1 de enero de 2019 y el 15 de diciembre de 2024 (aproximadamente
+314 observaciones semanales para cada compañía).
+
+```{r}
+library(quantmod)
+library(TSA)
+library(fGarch)
+```
+
+En este ejercicio como en los anteriores estudiaremos primero los datos de la empresa IAG  y luego los datos de la empresa MEL
+
+
+
+Primero importamos los datos y consideraremos los log-retorns de los datos semanales ajustados
+
+```{r}
+precios_IAG<-as.data.frame(to.weekly(get("IAG.MC")))
+
+logprecios_IAG<- -diff(log(precios_IAG$`get("IAG.MC").Adjusted`))
+
+```
+
+Ahora estudiaremos la dependencia lineal para poder ajustar los datos a un modelo de tipo arma, para ello estudiaremos las funciones ACF y PACF
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(logprecios_IAG)
+pacf(logprecios_IAG)
+
+par(mfrow=c(1,1))
+```
+
+Podemos ver que a excepción del primer lag el resto se encuentra dentro del intervalo de confianza. En este caso usando el paquete TSA tendremos que el lag 1 corresponde al retardo 1 luego por la función ACF podemos deducir que sigue un $MA(1)$ y según la función PACF deducimos que se puede ajustar a un modelo $AR(1)$
+
+Para ver si a partir del retardo 1 son incorreladas hagamos el test de Ljung-Box, donde la hipótesis nula es la suiguiente:
+
+$$H_0: \rho_1=\rho_2=...=\rho_k=0$$
+
+Como queremos ver si son incorreladas a partir del retardo 1 cogemos las correlaciones hasta el retardo 15
+
+```{r}
+Box.test(logprecios_IAG,lag = 15, type = "Ljung-Box")
+```
+
+Como el p-valor > 0.05 tendremos que no hay hipótesis suficientes para rechazar la hipótesis nula , luego asumimos que son incorreladas
+
+Hemos deducido a través de las del test Ljung-Box y las funciones ACF y PACF que el modelo puede tratarse de un $ARMA(1,1)$, para verificar esto usaré la función definida en el ejercicio anterior
+
+```{r}
+ajuste_arma(4,4,logprecios_IAG)
+```
+
+Luego según la función el mejor modelo sería un $ARMA(1,0)$, es decir, un $AR(1)$
+
+Ahora veamos si la media de la serie es cero
+
+```{r}
+t.test(logprecios_IAG)
+```
+Luego podemos asumir que la media es cero, al ser p-valor>0.05, por lo tanto el modelo quedaría como
+
+```{r}
+modelo1<-arima(logprecios_IAG,order=c(1,0,0),include.mean = FALSE) 
+modelo1
+```
+
+Esto nos dará un resumen del modelo $AR(1)$
+
+Para comprobar que hemos ajustado correctamente el modelo haremos el estudio de los residuos. Si lo hemos ajustado correctamente los residuos deben seguir un ruido blanco en sentido débil o estricto.
+Luego veamos si los residuos son incorrelados y si su media es cero
+
+Para ver si los residuos son incorrelados veamos las funciones ACF y PACF de los residuos
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(modelo1$residuals)
+pacf(modelo1$residuals)
+
+par(mfrow=c(1,1))
+
+```
+
+Podemos ver que los retardos estan dentro del intervalo de confianza por lo que podemos deducir que son incorrelados, para verlo mejor hagamos el test de Ljung-Box
+
+```{r}
+Box.test(modelo1$residuals,type = "Ljung-Box")
+```
+Como p-valor>0.05 no tenemos evidencia para rechazar la hipotesis nula luego los residuos son incorrelados 
+
+Ahora veamos si la media de los residuos es cero
+
+```{r}
+t.test(modelo1$residuals)
+```
+Este test nos da un p-valor>0.05 luego no tenemos evidencia para rechazar la hipótesis nula. Luego como resultado tenemos que sigue un ruido blanco en sentido débil
+
+Ahora estudiaremos la presencia de efecto garch, para ello estudiaremos los residuos del modelo al cuadrado, viendo si son incorrelados
+
+```{r}
+residuos1<-modelo1$residuals
+par(mfcol=c(1,2))
+acf(residuos1^2,lag=24)
+pacf(residuos1^2,lag=24)
+par(mfcol=c(1,1))
+```
+A través de la función ACF y PACF vemos que parecen que no son incorrelados, luego parece que hay presencia de efecto garch, para confirmarlo mejor haremos el test Ljung-Box
+
+```{r}
+Box.test(residuos1^2,type = "Ljung-Box")
+```
+Como p-valor<0.05 deducimos que los datos no estan incorrelados, luego hay efecto garch
+
+Como en la ACF y PACF de los residuos al cuadrado vemos que hay muchos lag que se salen fuera del intervalo de confianza tendemos a modelarlo con un $AR(1)+GARCH(1,1)$
+
+```{r}
+m1=garchFit(~arma(1,0)+garch(1,1),data=logprecios_IAG,trace=F,include.mean = FALSE)#hemos incluido que la media es cero para que no considere la media, yq que vimos anteriormente que la media es cero
+summary(m1)
+```
+Veamos si hemos ajustado bien el modelo estudiando la ACF y PACF de los residuos estandarizados y la media de estos, con el fin de estudiar si siguen un ruido blanco
+
+
+```{r}
+resi1=residuals(m1,standardize=T)
+par(mfcol=c(1,2))
+acf(resi1)
+pacf(resi1)
+par(mfcol=c(1,2))
+```
+
+Podemos obsevar que todos los lags estan dentro del intervalo de confianza, luego podemos asumir que los residuos estan incorrelados
+
+```{r}
+Box.test(resi1, lag=10, type="Ljung-Box")
+```
+Luego como el p-valor>0.05 no tenemos condiciones suficientes para rechazar la hipótesis nula, luego los residuos son incorrelados, veamos si su media es cero
+
+```{r}
+t.test(resi1)
+```
+Como el p-valor>0.05 no tenemos condiciones suficientes para rechazar la hipótesis nula, por lo tanto asumimos que la media es cero y los residuos son un ruido blanco en sentido débil, luego podemos llegar a pensar que el modelo está ajustado adecuadamente. 
+
+Veamos ahora los residuos al cuadrado para estudiar si ya no hay efecto garch
+
+```{r}
+par(mfcol=c(1,2))
+acf(resi1^2)
+pacf(resi1^2)
+par(mfcol=c(1,2))
+```
+Gráficamente todavía podemos ver que hay lags que se salen del intervalo de confianza luego realizamos el test Ljung-Box para confirmar si son incorreladas
+
+```{r}
+Box.test(resi1^2, lag=10, type="Ljung-Box")
+```
+Como el p-valor>0.05 asumimos que son incorreladas luego hemos ajustado adecuadamente el modelo 
+
+El modelo quedaría como 
+
+$$r_t=\phi_1 Y_{t-1}+e_t$$
+donde $$e_t=\sigma_{t|t-1}\epsilon_t$$
+$$\sigma^2_{t|t-1}=\omega +\alpha_1 r^2_{t-1}+\beta_1 \sigma^2_{t-1|t-2}$$
+
+donde los parámetros estimados vienen dados
+
+```{r}
+coef(m1)
+```
+Además podemos calcular la volatilidad del modelo y pintarla
+
+```{r}
+v1<-volatility(m1)
+v1.ts<-ts(v1,frequency = 52,start=c(2019,1))
+plot(v1,type='l')
+```
+
+Por último graficaremos el modelo m1
+
+```{r}
+plot(m1, which=1,main='Modelo 1')
+```
+
+
+A continuación haremos el mismo estudio para los datos de la empresa MEL
+
+```{r}
+precios_MEL<-as.data.frame(to.weekly(get("MEL.MC")))
+
+logprecios_MEL<- -diff(log(precios_MEL$`get("MEL.MC").Adjusted`))
+```
+
+Ahora estudiaremos la dependencia lineal para poder ajustar los datos a un modelo de tipo arma, para ello estudiaremos las funciones ACF y PACF
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(logprecios_MEL)
+pacf(logprecios_MEL)
+
+par(mfrow=c(1,1))
+```
+
+Podemos ver que hay algunos lags que se salen del intervalo de confianza pero el resto se encuentran dentro del intervalo de confianza. En este caso usando el paquete TSA tendremos que el lag 1 corresponde al retardo 1 luego por la función ACF podemos deducir que sigue un $MA(4)$ y según la función PACF deducimos que se puede ajustar a un modelo $AR(4)$
+
+Luego para ver si son incorreladas haremos el test de Ljung-Box, donde la hipótesis nula es la siguiente:
+
+$$H_0: \rho_1=\rho_2=...=\rho_k=0$$
+
+Como queremos ver si son incorreladas a partir del retardo 4 cogemos las correlaciones hasta el retardo 15
+
+```{r}
+Box.test(logprecios_MEL,lag = 15, type = "Ljung-Box")
+```
+
+Como el p-valor > 0.05 tendremos que no hay hipótesis suficientes para rechazar la hipótesis nula , luego asumimos que son incorreladas
+
+Hemos deducido a través de las del test Ljung-Box y las funciones ACF y PACF que el modelo puede tratarse de un $ARMA(4,4)$, para verificar esto usaré la función definida en el ejercicio anterior
+
+```{r}
+ajuste_arma(4,4,logprecios_MEL)
+```
+
+Luego según la función el mejor modelo sería un $ARMA(4,4)$
+
+A continuación modelaremos los datos según un $ARMA(4,4)$
+
+Ahora veamos si la media de la serie es cero
+
+```{r}
+t.test(logprecios_MEL)
+```
+Luego podemos asumir que la media es cero, al ser p-valor>0.05, luego el modelo quedaría como
+
+```{r}
+modelo2<-arima(logprecios_MEL,order=c(4,0,4),include.mean = FALSE) 
+modelo2 
+```
+
+Esto nos dará un resumen del modelo $ARMA(4,4)$
+
+Para comprobar que hemos ajustado correctamente el modelo haremos el estudio de los residuos. Si lo hemos ajustado correctamente los residuos deben seguir un ruido blanco en sentido débil o estricto.
+Luego veamos si los residuos son incorrelados y si su media es cero
+
+Para ver si los residuos son incorrelados veamos las funciones ACF y PACF de los residuos
+
+```{r}
+par(mfrow=c(1,2))
+
+acf(modelo2$residuals)
+pacf(modelo2$residuals)
+
+par(mfrow=c(1,1))
+
+```
+
+Podemos ver que los retardos estan dentro del intervalo de confianza por lo que podemos deducir que son incorrelados, para verlo mejor hagamos el test de Ljung-Box
+
+```{r}
+Box.test(modelo2$residuals,type = "Ljung-Box")
+```
+Como p-valor>0.05 no tenemos evidencia para rechazar la hipotesis nula luego los residuos son incorrelados 
+
+Ahora veamos si la media de los residuos es cero
+
+```{r}
+t.test(modelo2$residuals)
+```
+Este test nos da un p-valor>0.05 luego no tenemos evidencia para rechazar la hipótesis nula. Luego como resultado tenemos que sigue un ruido blanco en sentido débil
+
+Ahora estudiaremos la presencia de efecto garch, para ello estudiaremos los residuos del modelo al cuadrado, viendo si son incorrelados
+
+```{r}
+residuos2<-modelo2$residuals
+par(mfcol=c(1,2))
+acf(residuos2^2,lag=24)
+pacf(residuos2^2,lag=24)
+par(mfcol=c(1,1))
+```
+
+A través de la función ACF y PACF vemos que parecen que no son incorrelados, luego parece que han presencia de efecto garch, para confirmarlo mejor haremos el test Ljung-Box
+
+```{r}
+Box.test(residuos2^2,type = "Ljung-Box")
+```
+Como p-valor<0.05 deducimos que los datos no estan incorrelados, luego hay efecto garch
+
+Como en la ACF y PACF de los residuos al cuadrado vemos que hay muchos lag que se salen fuera del intervalo de confianza tendemos a modelarlo con un $ARMA(4,4)+GARCH(1,1)$
+
+```{r}
+m2=garchFit(~arma(4,4)+garch(1,1),data=logprecios_MEL,trace=F,include.mean = FALSE)#incluimos que la media es cero para que no la considere
+summary(m2)
+```
+
+Veamos si hemos ajustado bien el modelo estudiando la ACF y PACF de los residuos estandarizados y la media de estos con el fin de ver si estos residuos estandarizados siguen un ruido blanco
+
+
+```{r}
+resi2=residuals(m2,standardize=T)
+par(mfcol=c(1,2))
+acf(resi2)
+pacf(resi2)
+par(mfcol=c(1,2))
+```
+
+Vemos que todos los lags se encuentran dentro del intervalo de confianza luego podemos llegar a pensar que son incorreladas
+
+```{r}
+Box.test(resi2, lag=10, type="Ljung-Box")
+```
+Luego como el p-valor>0.05 no tenemos condiciones suficientes para rechazar la hipótesis nula, luego los residuos son incorrelados, veamos si su media es cero
+
+```{r}
+t.test(resi2)
+```
+
+Como el p-valor>0.05 no tenemos condiciones suficientes para rechazar la hipótesis nula, por lo tanto asumimos que la media es cero y los residuos son un ruido blanco en sentido débil, luego podemos llegar a pensar que el modelo está ajustado adecuadamente. 
+
+Veamos ahora los residuos al cuadrado para estudiar si ya no hay efecto garch
+
+```{r}
+par(mfcol=c(1,2))
+acf(resi2^2)
+pacf(resi2^2)
+par(mfcol=c(1,2))
+```
+
+Gráficamente vemos que todos los lags estan dentro del intervalo de confianza Veamos el test de Ljung-Box para estudiarlo
+
+```{r}
+Box.test(resi2, lag=10, type="Ljung-Box")
+```
+Como el p-valor>0.05 asumimos que son incorreladas luego hemos ajustado adecuadamente el modelo
+
+El modelo quedaría como 
+
+$$r_t=\phi_1 Y_{t-1}+\phi_2 Y_{t-2}+\phi_3 Y_{t-3}+\phi_4 Y_{t-4}+e_t-\theta_1 e_{t-1}-\theta_2 e_{t-2}-\theta_3 e_{t-3}-\theta_4 e_{t-4}$$
+donde $e_t=\sigma_{t|t-1}\epsilon_t$
+
+$$\sigma^2_{t|t-1}=\omega +\alpha r^2_{t-1}+\beta_1 \sigma^2_{t-1|t-2}$$
+
+donde los coeficientes vienen dados por 
+
+```{r}
+coef(m2)
+```
+
+Además podemos calcular la volatilidad y podemos graficarlo
+
+```{r}
+v2<-volatility(m2)
+v2.ts<-ts(v2,frequency = 52,start=c(2019,1))
+plot(v2,type='l')
+```
+
+Por último graficaremos el modelo m2 como
+
+```{r}
+plot(m2, which=1,main='Modelo 2')
+```
+
+
+## Extra
+
+Podemos crear una función que al igual que la anterior nos de el modelo garch que mejor se ajuste a los datos segun el AIC.
+
+La vamos a crear y la probaremos con los modelos de los ejercicios anteriores
+
+```{r}
+ajuste_garch <- function(P, Q, dat, p_arma, q_arma) {
+  aic_a <- Inf  
+  
+  for (p in 0:P) {
+    for (q in 0:Q) {
+      # Saltamos el modelo (0,0) porque garchFit no lo procesa bien
+      if (p == 0 && q == 0) next
+      
+      f_txt <- paste0("~arma(", p_arma, ",", q_arma, ") + garch(", p, ",", q, ")")
+      f_form <- as.formula(f_txt)
+      
+      try({
+        # Ejecutamos con la fórmula ya procesada
+        fit <- garchFit(formula = f_form, data = dat, trace = FALSE)
+        
+        # Extraemos el AIC correctamente
+        aic <- fit@fit$ics["AIC"]
+        
+        cat("Probando p=", p, "q=", q, " -> AIC:", aic, "\n")
+        
+        if (aic < aic_a) {
+          aic_a <- aic
+          p_a <- p
+          q_a <- q
+        }
+      }, silent = TRUE)
+    }
+  }
+  
+  cat("\n--------------------------------------------------\n")
+  cat("Mejor modelo: GARCH(", p_a, ",", q_a, ") con AIC:", aic_a, "\n")
+}
+```
+
+### Explicación del código
+
+Primero fijamos el primer criterio AIC a infinito, para asegurarnos de que todo AIC va a ser menor y va a tomar el mas pequeño. 
+Luego hacemos dos bucles para ir iterando entre los valores que puede tomar garch, donde quitamos el caso garch(0,0), ya que la función garchFit no lo procesa bien.
+
+Luego hacemos una transformación de la fórmula ~arma+garch ya que si no lo hacemos nos generará un error que nos dirá lo siguiente :las unidades de la fórmula y los datos no coinciden, esto es debido a que la función garchFit utiliza un evaluador interno para procesar la fórmula. Cuando estás dentro de una función personalizada, garchFit intenta buscar los valores de las variables que pusiste en la fórmula (como p_arma y q_arma) pero las busca como variables globales y no locales
+
+La función try ejecuta el código pero al haacer silent=TRUE lo que hace es que si el modelo falla no salga el error y pase al siguiente modelo
+
+Luego para conseguir el aic del modelo tendremos que hacer fit@fit$ics["AIC"] donde el @ es para entrar a la carpeta fit del modelo y luego escoger de los criterios el que necesitamos, AIC.
+
+El resto es intuitivo de lo que queremos hacer
+
+Probemos para los datos anteriores
+
+```{r}
+ajuste_garch(2,2,logprecios_MEL,4,4)
+```
+
+```{r}
+ajuste_garch(2,2,logprecios_IAG,1,0)
+```
+
+
